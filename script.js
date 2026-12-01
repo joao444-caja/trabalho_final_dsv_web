@@ -20,13 +20,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const clearChatBtn = document.getElementById('clear-chat-btn');
   const enableNotifBtn = document.getElementById('enable-notif-btn');
 
+  const userSearchInput = document.getElementById('user-search-input');
+  const usersListContainer = document.getElementById('users-list');
+
   let messageInterval = null;
   let lastMessageCount = null;
   let unreadCount = 0;
   let swRegistration = null;
+  let allUsers = [];
   const originalTitle = document.title;
 
-  // Registra o Service Worker (obrigatório para notificações no celular)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js')
       .then((reg) => {
@@ -35,18 +38,15 @@ document.addEventListener('DOMContentLoaded', () => {
       .catch((err) => console.error('Erro ao registrar Service Worker:', err));
   }
 
-  // Cria o container de notificações visuais internas (Toasts)
   const toastContainer = document.createElement('div');
   toastContainer.id = 'toast-container';
   document.body.appendChild(toastContainer);
 
-  // Limpa contador da aba ao voltar para a janela
   window.addEventListener('focus', () => {
     unreadCount = 0;
     document.title = originalTitle;
   });
 
-  // Atualiza o visual do botão de notificação
   function updateNotifButton() {
     if (!enableNotifBtn || !('Notification' in window)) return;
     if (Notification.permission === 'granted') {
@@ -60,7 +60,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Solicita permissão via clique explícito do usuário
   if (enableNotifBtn) {
     enableNotifBtn.addEventListener('click', async () => {
       if (!('Notification' in window)) {
@@ -74,24 +73,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (permission === 'granted') {
         sendSystemNotification('Ping', 'Notificações ativadas com sucesso!');
       } else if (permission === 'denied') {
-        alert('Você bloqueou as notificações. Libere nas configurações do navegador (ícone de cadeado na barra de endereço).');
+        alert('Você bloqueou as notificações. Libere nas configurações do navegador.');
       }
     });
   }
 
-  // Dispara notificação nativa do sistema (PC e Celular)
   async function sendSystemNotification(title, body) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
     const options = {
       body: body,
-      tag: 'webapp-chat-msg',
+      tag: 'ping-chat-msg',
       renotify: true,
       vibrate: [200, 100, 200]
     };
 
     try {
-      // Usa Service Worker primeiro (funciona no Android/Chrome e Desktop)
       const reg = swRegistration || await navigator.serviceWorker?.getRegistration();
       if (reg && reg.showNotification) {
         await reg.showNotification(title, options);
@@ -107,7 +104,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Som de notificação
   function playNotificationSound() {
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -125,21 +121,17 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
   }
 
-  // Dispara alerta completo
   function triggerNotification(sender, content) {
     playNotificationSound();
 
-    // Toast interno
     const toast = document.createElement('div');
     toast.className = 'toast-notification';
     toast.innerHTML = `<strong>Nova mensagem de ${sender}</strong><span>${content}</span>`;
     toastContainer.appendChild(toast);
     setTimeout(() => toast.remove(), 4000);
 
-    // Notificação nativa do PC / Celular
     sendSystemNotification(`Nova mensagem de ${sender}`, content);
 
-    // Contador na aba se estiver em segundo plano
     if (document.hidden) {
       unreadCount++;
       document.title = `(${unreadCount}) Nova mensagem! - ${originalTitle}`;
@@ -157,6 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       updateNotifButton();
       loadMessages();
+      loadUsers();
       if (!messageInterval) {
         messageInterval = setInterval(loadMessages, 2000);
       }
@@ -271,6 +264,59 @@ document.addEventListener('DOMContentLoaded', () => {
     logoutBtn.addEventListener('click', () => {
       localStorage.removeItem('chat_user');
       checkAuth();
+    });
+  }
+
+  async function loadUsers() {
+    if (!usersListContainer) return;
+    try {
+      const res = await fetch(`${API_URL}/users`);
+      if (!res.ok) return;
+      allUsers = await res.json();
+      renderUsers(allUsers);
+    } catch (err) {
+      console.error('Erro ao carregar usuários:', err);
+      usersListContainer.innerHTML = '<span class="empty-users">Erro ao carregar lista.</span>';
+    }
+  }
+
+  function renderUsers(users) {
+    if (!usersListContainer) return;
+    usersListContainer.innerHTML = '';
+
+    if (users.length === 0) {
+      usersListContainer.innerHTML = '<span class="empty-users">Nenhum usuário encontrado.</span>';
+      return;
+    }
+
+    users.forEach(user => {
+      const item = document.createElement('div');
+      item.className = 'user-item';
+      const initial = user.username.charAt(0).toUpperCase();
+      const avatarBg = user.avatar_color || 'var(--primary)';
+
+      const avatarHtml = user.avatar_url
+        ? `<img src="${user.avatar_url}" alt="${user.username}" class="user-item-avatar" style="object-fit: cover;">`
+        : `<div class="user-item-avatar" style="background-color: ${avatarBg};">${initial}</div>`;
+
+      item.innerHTML = `
+        ${avatarHtml}
+        <span class="user-item-name">${user.username}</span>
+      `;
+
+      item.addEventListener('click', () => {
+        console.log('Perfil selecionado:', user);
+      });
+
+      usersListContainer.appendChild(item);
+    });
+  }
+
+  if (userSearchInput) {
+    userSearchInput.addEventListener('input', (e) => {
+      const term = e.target.value.toLowerCase().trim();
+      const filtered = allUsers.filter(u => u.username.toLowerCase().includes(term));
+      renderUsers(filtered);
     });
   }
 

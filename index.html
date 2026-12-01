@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Ping</title>
-  <link rel="stylesheet" href="style.css?v=300">
+  <link rel="stylesheet" href="style.css?v=600">
 </head>
 <body>
 
@@ -68,6 +68,14 @@
         </div>
 
         <div class="card widget-card">
+          <h4>Comunidade</h4>
+          <input type="text" id="user-search-input" class="sidebar-search-input" placeholder="🔍 Pesquisar usuário..." autocomplete="off">
+          <div id="users-list" class="users-list">
+            <span class="empty-users">Carregando usuários...</span>
+          </div>
+        </div>
+
+        <div class="card widget-card">
           <h4>Ações Rápidas</h4>
           <button id="enable-notif-btn" class="action-btn" type="button" style="margin-bottom: 0.5rem;">🔔 Ativar Notificações</button>
           <button id="clear-chat-btn" class="action-btn" type="button">Limpar Chat</button>
@@ -76,6 +84,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=400" defer></script>
+  <script src="script.js?v=600" defer></script>
 </body>
 </html>
