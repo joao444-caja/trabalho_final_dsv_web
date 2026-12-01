@@ -18,71 +18,131 @@ document.addEventListener('DOMContentLoaded', () => {
   const avatarInitials = document.getElementById('avatar-initials');
   const logoutBtn = document.getElementById('logout-btn');
   const clearChatBtn = document.getElementById('clear-chat-btn');
+  const enableNotifBtn = document.getElementById('enable-notif-btn');
 
   let messageInterval = null;
   let lastMessageCount = null;
   let unreadCount = 0;
+  let swRegistration = null;
   const originalTitle = document.title;
 
-  // Cria o container de notificações visuais (Toasts)
+  // Registra o Service Worker (obrigatório para notificações no celular)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js')
+      .then((reg) => {
+        swRegistration = reg;
+      })
+      .catch((err) => console.error('Erro ao registrar Service Worker:', err));
+  }
+
+  // Cria o container de notificações visuais internas (Toasts)
   const toastContainer = document.createElement('div');
   toastContainer.id = 'toast-container';
   document.body.appendChild(toastContainer);
 
-  // Limpa contador da aba quando o usuário volta para a janela
+  // Limpa contador da aba ao voltar para a janela
   window.addEventListener('focus', () => {
     unreadCount = 0;
     document.title = originalTitle;
   });
 
-  // Pede permissão para notificações do navegador
-  function requestNotificationPermission() {
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
+  // Atualiza o visual do botão de notificação
+  function updateNotifButton() {
+    if (!enableNotifBtn || !('Notification' in window)) return;
+    if (Notification.permission === 'granted') {
+      enableNotifBtn.textContent = '🔔 Notificações Ativas';
+      enableNotifBtn.style.borderColor = '#22c55e';
+      enableNotifBtn.style.color = '#22c55e';
+    } else if (Notification.permission === 'denied') {
+      enableNotifBtn.textContent = '🔕 Bloqueadas no Navegador';
+      enableNotifBtn.style.borderColor = '#f87171';
+      enableNotifBtn.style.color = '#f87171';
     }
   }
 
-  // Som de notificação suave sem arquivo externo
+  // Solicita permissão via clique explícito do usuário
+  if (enableNotifBtn) {
+    enableNotifBtn.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        alert('Este navegador não suporta notificações do sistema.');
+        return;
+      }
+
+      const permission = await Notification.requestPermission();
+      updateNotifButton();
+
+      if (permission === 'granted') {
+        sendSystemNotification('WebApp', 'Notificações ativadas com sucesso!');
+      } else if (permission === 'denied') {
+        alert('Você bloqueou as notificações. Libere nas configurações do navegador (ícone de cadeado na barra de endereço).');
+      }
+    });
+  }
+
+  // Dispara notificação nativa do sistema (PC e Celular)
+  async function sendSystemNotification(title, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+    const options = {
+      body: body,
+      tag: 'webapp-chat-msg',
+      renotify: true,
+      vibrate: [200, 100, 200]
+    };
+
+    try {
+      // Usa Service Worker primeiro (funciona no Android/Chrome e Desktop)
+      const reg = swRegistration || await navigator.serviceWorker?.getRegistration();
+      if (reg && reg.showNotification) {
+        await reg.showNotification(title, options);
+      } else {
+        new Notification(title, options);
+      }
+    } catch (err) {
+      try {
+        new Notification(title, options);
+      } catch (e) {
+        console.error('Falha ao exibir notificação do sistema:', e);
+      }
+    }
+  }
+
+  // Som de notificação
   function playNotificationSound() {
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // Nota D5
-      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1); // Nota A5
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
       gain.gain.setValueAtTime(0.08, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.25);
-    } catch (e) {
-      // Ignora bloqueio de autoplay antes da interação do usuário
-    }
+    } catch (e) {}
   }
 
-  // Dispara alerta visual, sonoro e do sistema
+  // Dispara alerta completo
   function triggerNotification(sender, content) {
     playNotificationSound();
 
-    // Toast no canto da tela
+    // Toast interno
     const toast = document.createElement('div');
     toast.className = 'toast-notification';
     toast.innerHTML = `<strong>Nova mensagem de ${sender}</strong><span>${content}</span>`;
     toastContainer.appendChild(toast);
     setTimeout(() => toast.remove(), 4000);
 
-    // Se a aba estiver em segundo plano, atualiza título e manda notificação do SO
+    // Notificação nativa do PC / Celular
+    sendSystemNotification(`Nova mensagem de ${sender}`, content);
+
+    // Contador na aba se estiver em segundo plano
     if (document.hidden) {
       unreadCount++;
       document.title = `(${unreadCount}) Nova mensagem! - ${originalTitle}`;
-
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(`Nova mensagem de ${sender}`, {
-          body: content
-        });
-      }
     }
   }
 
@@ -94,8 +154,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (headerUsername) headerUsername.textContent = currentUser;
       if (profileUsername) profileUsername.textContent = currentUser;
       if (avatarInitials) avatarInitials.textContent = currentUser.charAt(0).toUpperCase();
-      
-      requestNotificationPermission();
+
+      updateNotifButton();
       loadMessages();
       if (!messageInterval) {
         messageInterval = setInterval(loadMessages, 2000);
@@ -222,7 +282,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch(`${API_URL}/messages`);
       const messages = await res.json();
 
-      // Verifica se chegaram mensagens novas desde a última checagem
       if (lastMessageCount !== null && messages.length > lastMessageCount) {
         const newMessages = messages.slice(lastMessageCount);
         newMessages.forEach(msg => {
