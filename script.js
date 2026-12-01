@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
       updateNotifButton();
 
       if (permission === 'granted') {
-        sendSystemNotification('WebApp', 'Notificações ativadas com sucesso!');
+        sendSystemNotification('Ping', 'Notificações ativadas com sucesso!');
       } else if (permission === 'denied') {
         alert('Você bloqueou as notificações. Libere nas configurações do navegador (ícone de cadeado na barra de endereço).');
       }
