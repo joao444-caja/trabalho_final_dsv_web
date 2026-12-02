@@ -93,7 +93,58 @@ app.get('/api/users', async (req, res) => {
     res.status(500).json({ error: 'Erro ao carregar usuários.' });
   }
 });
+// Atualizar perfil do próprio usuário (nome, bio, foto e cor)
+app.put('/api/users/profile', async (req, res) => {
+  const { currentUsername, newUsername, bio, avatar_url, avatar_color } = req.body;
 
+  if (!currentUsername || !newUsername || newUsername.trim() === '') {
+    return res.status(400).json({ error: 'O nome de usuário não pode ficar vazio.' });
+  }
+
+  const cleanNewUsername = newUsername.trim();
+  const cleanBio = (bio || '').trim();
+  const cleanAvatarUrl = (avatar_url || '').trim();
+  const cleanAvatarColor = avatar_color || '#3b82f6';
+
+  try {
+    // Verifica se o novo nome já está sendo usado por outra pessoa
+    if (cleanNewUsername.toLowerCase() !== currentUsername.toLowerCase()) {
+      const existing = await pool.query(
+        'SELECT id FROM users WHERE LOWER(username) = LOWER($1)',
+        [cleanNewUsername]
+      );
+      if (existing.rows.length > 0) {
+        return res.status(400).json({ error: 'Este nome de usuário já está em uso.' });
+      }
+    }
+
+    // Atualiza a tabela users
+    const result = await pool.query(
+      `UPDATE users 
+       SET username = $1, bio = $2, avatar_url = $3, avatar_color = $4 
+       WHERE username = $5 
+       RETURNING id, username, bio, avatar_url, avatar_color`,
+      [cleanNewUsername, cleanBio, cleanAvatarUrl, cleanAvatarColor, currentUsername]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Usuário não encontrado.' });
+    }
+
+    // Se mudou o nome de usuário, atualiza também nas mensagens enviadas
+    if (cleanNewUsername !== currentUsername) {
+      await pool.query(
+        'UPDATE messages SET username = $1 WHERE username = $2',
+        [cleanNewUsername, currentUsername]
+      );
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Erro ao atualizar perfil:', err);
+    res.status(500).json({ error: 'Erro interno ao salvar perfil.' });
+  }
+});
 // Mensagens
 app.get('/api/messages', async (req, res) => {
   try {

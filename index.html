@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Ping</title>
-  <link rel="stylesheet" href="style.css?v=700">
+  <link rel="stylesheet" href="style.css?v=800">
 </head>
 <body>
 
@@ -64,7 +64,9 @@
           <h4>Perfil</h4>
           <div class="profile-avatar" id="avatar-initials">U</div>
           <div class="profile-name" id="profile-username">Usuário</div>
+          <p id="profile-sidebar-bio" class="profile-sidebar-bio">Olá, eu estou dentro do PING!</p>
           <span class="badge">Membro Ativo</span>
+          <button id="open-edit-profile-btn" class="action-btn" type="button" style="margin-top: 0.85rem;">✏️ Editar Perfil</button>
         </div>
 
         <div class="card widget-card">
@@ -84,7 +86,7 @@
     </div>
   </div>
 
-  <!-- Modal de Visualização de Perfil -->
+  <!-- Modal de Visualização de Perfil (outros usuários) -->
   <div id="profile-modal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
       <button id="close-profile-modal" class="modal-close-btn" type="button" aria-label="Fechar">&times;</button>
@@ -102,6 +104,50 @@
     </div>
   </div>
 
-  <script src="script.js?v=700" defer></script>
+  <!-- Modal de Edição do Próprio Perfil -->
+  <div id="edit-profile-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card edit-modal-card">
+      <button id="close-edit-modal" class="modal-close-btn" type="button" aria-label="Fechar">&times;</button>
+      
+      <h3 class="edit-modal-title">Meu Perfil</h3>
+
+      <form id="edit-profile-form" class="edit-profile-form" onsubmit="event.preventDefault();">
+        <div class="edit-avatar-preview-box">
+          <div id="edit-avatar-preview" class="modal-avatar">U</div>
+          <div class="edit-avatar-actions">
+            <label for="edit-avatar-file" class="upload-photo-btn">📷 Escolher Foto</label>
+            <input type="file" id="edit-avatar-file" accept="image/*" style="display: none;">
+            <button type="button" id="remove-avatar-btn" class="remove-photo-btn">Remover foto</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-avatar-url">Ou cole o link (URL) da foto</label>
+          <input type="url" id="edit-avatar-url" placeholder="https://exemplo.com/minha-foto.jpg" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label for="edit-avatar-color">Cor do Avatar (quando sem foto)</label>
+          <input type="color" id="edit-avatar-color" value="#3b82f6">
+        </div>
+
+        <div class="form-group">
+          <label for="edit-username">Nome de Usuário</label>
+          <input type="text" id="edit-username" required maxlength="30" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label for="edit-bio">Biografia</label>
+          <textarea id="edit-bio" rows="3" maxlength="160" placeholder="Conte um pouco sobre você..."></textarea>
+        </div>
+
+        <div id="edit-profile-msg" class="auth-message"></div>
+
+        <button type="submit" id="save-profile-btn" class="btn-primary">Salvar Alterações</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js?v=800" defer></script>
 </body>
 </html>

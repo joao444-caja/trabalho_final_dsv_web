@@ -751,3 +751,122 @@ input, textarea, select {
   color: #e2e8f0;
   word-break: break-word;
 }
+/* Bio resumida no card lateral e Modal de Edição de Perfil */
+.profile-sidebar-bio {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-bottom: 0.65rem;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.edit-modal-card {
+  max-width: 420px;
+  text-align: left;
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.edit-modal-title {
+  text-align: center;
+  margin-bottom: 1.2rem;
+  font-size: 1.2rem;
+}
+
+.edit-profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.edit-avatar-preview-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.3rem;
+}
+
+.edit-avatar-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.upload-photo-btn {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.upload-photo-btn:hover {
+  border-color: var(--primary);
+}
+
+.remove-photo-btn {
+  background: transparent;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #f87171;
+  padding: 0.4rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.remove-photo-btn:hover {
+  background-color: rgba(248, 113, 113, 0.12);
+}
+
+.edit-profile-form .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.edit-profile-form label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.edit-profile-form input[type="text"],
+.edit-profile-form input[type="url"],
+.edit-profile-form textarea {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-main);
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+  resize: none;
+}
+
+.edit-profile-form input[type="color"] {
+  width: 100%;
+  height: 38px;
+  padding: 2px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.edit-profile-form input:focus,
+.edit-profile-form textarea:focus {
+  border-color: var(--primary);
+}

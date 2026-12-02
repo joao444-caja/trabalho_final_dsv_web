@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const chatInput = document.getElementById('chat-input');
   const headerUsername = document.getElementById('header-username');
   const profileUsername = document.getElementById('profile-username');
+  const profileSidebarBio = document.getElementById('profile-sidebar-bio');
   const avatarInitials = document.getElementById('avatar-initials');
   const logoutBtn = document.getElementById('logout-btn');
   const clearChatBtn = document.getElementById('clear-chat-btn');
@@ -23,26 +24,37 @@ document.addEventListener('DOMContentLoaded', () => {
   const userSearchInput = document.getElementById('user-search-input');
   const usersListContainer = document.getElementById('users-list');
 
-  // Referências do Modal de Visualização de Perfil
   const profileModal = document.getElementById('profile-modal');
   const closeProfileModalBtn = document.getElementById('close-profile-modal');
   const modalAvatarContainer = document.getElementById('modal-avatar-container');
   const modalUsername = document.getElementById('modal-username');
   const modalBio = document.getElementById('modal-bio');
 
+  const openEditProfileBtn = document.getElementById('open-edit-profile-btn');
+  const editProfileModal = document.getElementById('edit-profile-modal');
+  const closeEditModalBtn = document.getElementById('close-edit-modal');
+  const editProfileForm = document.getElementById('edit-profile-form');
+  const editAvatarPreview = document.getElementById('edit-avatar-preview');
+  const editAvatarFile = document.getElementById('edit-avatar-file');
+  const removeAvatarBtn = document.getElementById('remove-avatar-btn');
+  const editAvatarUrl = document.getElementById('edit-avatar-url');
+  const editAvatarColor = document.getElementById('edit-avatar-color');
+  const editUsernameInput = document.getElementById('edit-username');
+  const editBioInput = document.getElementById('edit-bio');
+  const editProfileMsg = document.getElementById('edit-profile-msg');
+
   let messageInterval = null;
   let lastMessageCount = null;
   let unreadCount = 0;
   let swRegistration = null;
   let allUsers = [];
+  let currentUserProfile = null;
   const originalTitle = document.title;
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js')
-      .then((reg) => {
-        swRegistration = reg;
-      })
-      .catch((err) => console.error('Erro ao registrar Service Worker:', err));
+      .then((reg) => { swRegistration = reg; })
+      .catch((err) => console.error('Erro SW:', err));
   }
 
   const toastContainer = document.createElement('div');
@@ -69,45 +81,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (enableNotifBtn) {
     enableNotifBtn.addEventListener('click', async () => {
-      if (!('Notification' in window)) {
-        alert('Este navegador não suporta notificações do sistema.');
-        return;
-      }
-
+      if (!('Notification' in window)) return alert('Navegador sem suporte.');
       const permission = await Notification.requestPermission();
       updateNotifButton();
-
-      if (permission === 'granted') {
-        sendSystemNotification('Ping', 'Notificações ativadas com sucesso!');
-      } else if (permission === 'denied') {
-        alert('Você bloqueou as notificações. Libere nas configurações do navegador.');
-      }
+      if (permission === 'granted') sendSystemNotification('Ping', 'Notificações ativadas!');
     });
   }
 
   async function sendSystemNotification(title, body) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-
-    const options = {
-      body: body,
-      tag: 'ping-chat-msg',
-      renotify: true,
-      vibrate: [200, 100, 200]
-    };
-
+    const options = { body, tag: 'ping-chat-msg', renotify: true, vibrate: [200, 100, 200] };
     try {
       const reg = swRegistration || await navigator.serviceWorker?.getRegistration();
-      if (reg && reg.showNotification) {
-        await reg.showNotification(title, options);
-      } else {
-        new Notification(title, options);
-      }
+      if (reg && reg.showNotification) await reg.showNotification(title, options);
+      else new Notification(title, options);
     } catch (err) {
-      try {
-        new Notification(title, options);
-      } catch (e) {
-        console.error('Falha ao exibir notificação do sistema:', e);
-      }
+      try { new Notification(title, options); } catch (e) {}
     }
   }
 
@@ -130,18 +119,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function triggerNotification(sender, content) {
     playNotificationSound();
-
     const toast = document.createElement('div');
     toast.className = 'toast-notification';
     toast.innerHTML = `<strong>Nova mensagem de ${sender}</strong><span>${content}</span>`;
     toastContainer.appendChild(toast);
     setTimeout(() => toast.remove(), 4000);
-
     sendSystemNotification(`Nova mensagem de ${sender}`, content);
-
     if (document.hidden) {
       unreadCount++;
       document.title = `(${unreadCount}) Nova mensagem! - ${originalTitle}`;
+    }
+  }
+
+  function updateSidebarProfileUI(userObj) {
+    const username = userObj.username || localStorage.getItem('chat_user') || 'Usuário';
+    const initial = username.charAt(0).toUpperCase();
+    const bgColor = userObj.avatar_color || '#3b82f6';
+    const hasCustomBio = userObj.bio && userObj.bio.trim() !== '' && userObj.bio !== 'Olá! Estou usando o Ping.';
+
+    if (headerUsername) headerUsername.textContent = username;
+    if (profileUsername) profileUsername.textContent = username;
+    if (profileSidebarBio) {
+      profileSidebarBio.textContent = hasCustomBio ? userObj.bio : 'Olá, eu estou dentro do PING!';
+    }
+
+    if (avatarInitials) {
+      if (userObj.avatar_url && userObj.avatar_url.trim() !== '') {
+        avatarInitials.style.backgroundColor = 'transparent';
+        avatarInitials.innerHTML = `<img src="${userObj.avatar_url}" alt="${username}">`;
+      } else {
+        avatarInitials.style.backgroundColor = bgColor;
+        avatarInitials.textContent = initial;
+      }
     }
   }
 
@@ -150,20 +159,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentUser) {
       if (authScreen) authScreen.style.display = 'none';
       if (appScreen) appScreen.style.display = 'block';
-      if (headerUsername) headerUsername.textContent = currentUser;
-      if (profileUsername) profileUsername.textContent = currentUser;
-      if (avatarInitials) avatarInitials.textContent = currentUser.charAt(0).toUpperCase();
-
+      updateSidebarProfileUI({ username: currentUser });
       updateNotifButton();
       loadMessages();
       loadUsers();
-      if (!messageInterval) {
-        messageInterval = setInterval(loadMessages, 2000);
-      }
+      if (!messageInterval) messageInterval = setInterval(loadMessages, 2000);
     } else {
       if (authScreen) authScreen.style.display = 'flex';
       if (appScreen) appScreen.style.display = 'none';
       lastMessageCount = null;
+      currentUserProfile = null;
       if (messageInterval) {
         clearInterval(messageInterval);
         messageInterval = null;
@@ -194,12 +199,10 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const username = document.getElementById('login-user')?.value.trim();
       const password = document.getElementById('login-pass')?.value.trim();
-
       if (authMessage) {
         authMessage.className = 'auth-message';
         authMessage.textContent = 'Conectando ao servidor...';
       }
-
       try {
         const res = await fetch(`${API_URL}/login`, {
           method: 'POST',
@@ -207,16 +210,13 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ username, password })
         });
         const data = await res.json();
-
         if (res.ok) {
           localStorage.setItem('chat_user', data.username);
           if (authMessage) authMessage.textContent = '';
           checkAuth();
-        } else {
-          if (authMessage) {
-            authMessage.className = 'auth-message error';
-            authMessage.textContent = data.error || 'Usuário ou senha incorretos.';
-          }
+        } else if (authMessage) {
+          authMessage.className = 'auth-message error';
+          authMessage.textContent = data.error || 'Usuário ou senha incorretos.';
         }
       } catch (err) {
         if (authMessage) {
@@ -232,12 +232,10 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const username = document.getElementById('reg-user')?.value.trim();
       const password = document.getElementById('reg-pass')?.value.trim();
-
       if (authMessage) {
         authMessage.className = 'auth-message';
         authMessage.textContent = 'Criando conta...';
       }
-
       try {
         const res = await fetch(`${API_URL}/register`, {
           method: 'POST',
@@ -245,18 +243,15 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ username, password })
         });
         const data = await res.json();
-
         if (res.ok) {
           if (authMessage) {
             authMessage.className = 'auth-message success';
             authMessage.textContent = 'Conta criada com sucesso! Faça login.';
           }
           if (tabLogin) tabLogin.click();
-        } else {
-          if (authMessage) {
-            authMessage.className = 'auth-message error';
-            authMessage.textContent = data.error || 'Erro ao cadastrar.';
-          }
+        } else if (authMessage) {
+          authMessage.className = 'auth-message error';
+          authMessage.textContent = data.error || 'Erro ao cadastrar.';
         }
       } catch (err) {
         if (authMessage) {
@@ -276,7 +271,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openUserProfile(user) {
     if (!profileModal) return;
-
     const initial = user.username.charAt(0).toUpperCase();
     const avatarBg = user.avatar_color || 'var(--primary)';
 
@@ -289,34 +283,162 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     modalUsername.textContent = user.username;
-
     const hasCustomBio = user.bio && user.bio.trim() !== '' && user.bio !== 'Olá! Estou usando o Ping.';
     modalBio.textContent = hasCustomBio ? user.bio : 'Olá, eu estou dentro do PING!';
-
     profileModal.style.display = 'flex';
   }
 
   if (closeProfileModalBtn && profileModal) {
-    closeProfileModalBtn.addEventListener('click', () => {
-      profileModal.style.display = 'none';
-    });
-
+    closeProfileModalBtn.addEventListener('click', () => { profileModal.style.display = 'none'; });
     profileModal.addEventListener('click', (e) => {
-      if (e.target === profileModal) {
-        profileModal.style.display = 'none';
+      if (e.target === profileModal) profileModal.style.display = 'none';
+    });
+  }
+
+  function updateEditAvatarPreview() {
+    if (!editAvatarPreview) return;
+    const url = editAvatarUrl?.value.trim();
+    const color = editAvatarColor?.value || '#3b82f6';
+    const name = editUsernameInput?.value.trim() || localStorage.getItem('chat_user') || 'U';
+
+    if (url) {
+      editAvatarPreview.style.backgroundColor = 'transparent';
+      editAvatarPreview.innerHTML = `<img src="${url}" alt="Preview">`;
+    } else {
+      editAvatarPreview.style.backgroundColor = color;
+      editAvatarPreview.textContent = name.charAt(0).toUpperCase();
+    }
+  }
+
+  if (openEditProfileBtn && editProfileModal) {
+    openEditProfileBtn.addEventListener('click', () => {
+      const currentUser = localStorage.getItem('chat_user');
+      const profile = currentUserProfile || allUsers.find(u => u.username === currentUser) || {
+        username: currentUser,
+        bio: '',
+        avatar_url: '',
+        avatar_color: '#3b82f6'
+      };
+
+      editUsernameInput.value = profile.username || currentUser;
+      const isDefaultBio = !profile.bio || profile.bio === 'Olá! Estou usando o Ping.' || profile.bio === 'Olá, eu estou dentro do PING!';
+      editBioInput.value = isDefaultBio ? '' : profile.bio;
+      editAvatarUrl.value = profile.avatar_url || '';
+      editAvatarColor.value = profile.avatar_color || '#3b82f6';
+      if (editProfileMsg) editProfileMsg.textContent = '';
+
+      updateEditAvatarPreview();
+      editProfileModal.style.display = 'flex';
+    });
+  }
+
+  if (closeEditModalBtn && editProfileModal) {
+    closeEditModalBtn.addEventListener('click', () => { editProfileModal.style.display = 'none'; });
+    editProfileModal.addEventListener('click', (e) => {
+      if (e.target === editProfileModal) editProfileModal.style.display = 'none';
+    });
+  }
+
+  if (editAvatarUrl) editAvatarUrl.addEventListener('input', updateEditAvatarPreview);
+  if (editAvatarColor) editAvatarColor.addEventListener('input', updateEditAvatarPreview);
+  if (editUsernameInput) editUsernameInput.addEventListener('input', updateEditAvatarPreview);
+
+  if (removeAvatarBtn) {
+    removeAvatarBtn.addEventListener('click', () => {
+      if (editAvatarUrl) editAvatarUrl.value = '';
+      if (editAvatarFile) editAvatarFile.value = '';
+      updateEditAvatarPreview();
+    });
+  }
+
+  if (editAvatarFile) {
+    editAvatarFile.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxSize = 200;
+          let width = img.width;
+          let height = img.height;
+          if (width > height && width > maxSize) {
+            height *= maxSize / width;
+            width = maxSize;
+          } else if (height > maxSize) {
+            width *= maxSize / height;
+            height = maxSize;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          if (editAvatarUrl) editAvatarUrl.value = canvas.toDataURL('image/jpeg', 0.8);
+          updateEditAvatarPreview();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (editProfileForm) {
+    editProfileForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentUsername = localStorage.getItem('chat_user');
+      const newUsername = editUsernameInput?.value.trim();
+      const bio = editBioInput?.value.trim();
+      const avatar_url = editAvatarUrl?.value.trim();
+      const avatar_color = editAvatarColor?.value || '#3b82f6';
+      if (!newUsername) return;
+
+      if (editProfileMsg) {
+        editProfileMsg.className = 'auth-message';
+        editProfileMsg.textContent = 'Salvando alterações...';
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/users/profile`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentUsername, newUsername, bio, avatar_url, avatar_color })
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          localStorage.setItem('chat_user', data.username);
+          currentUserProfile = data;
+          updateSidebarProfileUI(data);
+          await loadUsers();
+          await loadMessages();
+          editProfileModal.style.display = 'none';
+        } else if (editProfileMsg) {
+          editProfileMsg.className = 'auth-message error';
+          editProfileMsg.textContent = data.error || 'Erro ao salvar perfil.';
+        }
+      } catch (err) {
+        if (editProfileMsg) {
+          editProfileMsg.className = 'auth-message error';
+          editProfileMsg.textContent = 'Erro de conexão com o servidor.';
+        }
       }
     });
   }
 
   async function loadUsers() {
     if (!usersListContainer) return;
+    const currentUser = localStorage.getItem('chat_user');
     try {
       const res = await fetch(`${API_URL}/users`);
       if (!res.ok) return;
       allUsers = await res.json();
+      const me = allUsers.find(u => u.username === currentUser);
+      if (me) {
+        currentUserProfile = me;
+        updateSidebarProfileUI(me);
+      }
       renderUsers(allUsers);
     } catch (err) {
-      console.error('Erro ao carregar usuários:', err);
       usersListContainer.innerHTML = '<span class="empty-users">Erro ao carregar lista.</span>';
     }
   }
@@ -324,7 +446,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderUsers(users) {
     if (!usersListContainer) return;
     usersListContainer.innerHTML = '';
-
     if (users.length === 0) {
       usersListContainer.innerHTML = '<span class="empty-users">Nenhum usuário encontrado.</span>';
       return;
@@ -335,20 +456,12 @@ document.addEventListener('DOMContentLoaded', () => {
       item.className = 'user-item';
       const initial = user.username.charAt(0).toUpperCase();
       const avatarBg = user.avatar_color || 'var(--primary)';
-
       const avatarHtml = user.avatar_url
         ? `<img src="${user.avatar_url}" alt="${user.username}" class="user-item-avatar" style="object-fit: cover;">`
         : `<div class="user-item-avatar" style="background-color: ${avatarBg};">${initial}</div>`;
 
-      item.innerHTML = `
-        ${avatarHtml}
-        <span class="user-item-name">${user.username}</span>
-      `;
-
-      item.addEventListener('click', () => {
-        openUserProfile(user);
-      });
-
+      item.innerHTML = `${avatarHtml}<span class="user-item-name">${user.username}</span>`;
+      item.addEventListener('click', () => openUserProfile(user));
       usersListContainer.appendChild(item);
     });
   }
@@ -356,8 +469,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (userSearchInput) {
     userSearchInput.addEventListener('input', (e) => {
       const term = e.target.value.toLowerCase().trim();
-      const filtered = allUsers.filter(u => u.username.toLowerCase().includes(term));
-      renderUsers(filtered);
+      renderUsers(allUsers.filter(u => u.username.toLowerCase().includes(term)));
     });
   }
 
@@ -370,27 +482,21 @@ document.addEventListener('DOMContentLoaded', () => {
       const messages = await res.json();
 
       if (lastMessageCount !== null && messages.length > lastMessageCount) {
-        const newMessages = messages.slice(lastMessageCount);
-        newMessages.forEach(msg => {
+        messages.slice(lastMessageCount).forEach(msg => {
           const senderName = msg.username || msg.sender;
-          if (senderName !== currentUser) {
-            triggerNotification(senderName, msg.content);
-          }
+          if (senderName !== currentUser) triggerNotification(senderName, msg.content);
         });
       }
       lastMessageCount = messages.length;
 
       chatBox.innerHTML = '';
-
       messages.forEach(msg => {
         const msgDiv = document.createElement('div');
         const senderName = msg.username || msg.sender;
         const isMe = senderName === currentUser;
-
         msgDiv.className = `message ${isMe ? 'sent' : 'received'}`;
         const senderHtml = isMe ? '' : `<small class="sender-name">${senderName}</small>`;
         msgDiv.innerHTML = `${senderHtml}<span>${msg.content}</span>`;
-
         chatBox.appendChild(msgDiv);
       });
 
@@ -405,20 +511,14 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const currentUser = localStorage.getItem('chat_user');
       const content = chatInput?.value.trim();
-
       if (!content || !currentUser) return;
 
       try {
         await fetch(`${API_URL}/messages`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: currentUser,
-            content: content,
-            sender: currentUser
-          })
+          body: JSON.stringify({ username: currentUser, content, sender: currentUser })
         });
-
         if (chatInput) chatInput.value = '';
         await loadMessages();
       } catch (err) {
