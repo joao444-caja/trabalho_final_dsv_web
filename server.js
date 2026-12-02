@@ -38,6 +38,17 @@ const initDb = async () => {
         sender VARCHAR(255) NOT NULL
       );
     `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS private_messages (
+        id SERIAL PRIMARY KEY,
+        sender VARCHAR(255) NOT NULL,
+        receiver VARCHAR(255) NOT NULL,
+        content TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     console.log('Tabelas sincronizadas no PostgreSQL.');
   } catch (err) {
     console.error('Erro ao inicializar tabelas:', err.message);
@@ -93,6 +104,7 @@ app.get('/api/users', async (req, res) => {
     res.status(500).json({ error: 'Erro ao carregar usuários.' });
   }
 });
+
 // Atualizar perfil do próprio usuário (nome, bio, foto e cor)
 app.put('/api/users/profile', async (req, res) => {
   const { currentUsername, newUsername, bio, avatar_url, avatar_color } = req.body;
@@ -107,7 +119,6 @@ app.put('/api/users/profile', async (req, res) => {
   const cleanAvatarColor = avatar_color || '#3b82f6';
 
   try {
-    // Verifica se o novo nome já está sendo usado por outra pessoa
     if (cleanNewUsername.toLowerCase() !== currentUsername.toLowerCase()) {
       const existing = await pool.query(
         'SELECT id FROM users WHERE LOWER(username) = LOWER($1)',
@@ -118,7 +129,6 @@ app.put('/api/users/profile', async (req, res) => {
       }
     }
 
-    // Atualiza a tabela users
     const result = await pool.query(
       `UPDATE users 
        SET username = $1, bio = $2, avatar_url = $3, avatar_color = $4 
@@ -131,10 +141,18 @@ app.put('/api/users/profile', async (req, res) => {
       return res.status(404).json({ error: 'Usuário não encontrado.' });
     }
 
-    // Se mudou o nome de usuário, atualiza também nas mensagens enviadas
+    // Se mudou o nome de usuário, atualiza nas mensagens públicas e privadas
     if (cleanNewUsername !== currentUsername) {
       await pool.query(
-        'UPDATE messages SET username = $1 WHERE username = $2',
+        'UPDATE messages SET username = $1, sender = $1 WHERE username = $2 OR sender = $2',
+        [cleanNewUsername, currentUsername]
+      );
+      await pool.query(
+        'UPDATE private_messages SET sender = $1 WHERE sender = $2',
+        [cleanNewUsername, currentUsername]
+      );
+      await pool.query(
+        'UPDATE private_messages SET receiver = $1 WHERE receiver = $2',
         [cleanNewUsername, currentUsername]
       );
     }
@@ -145,7 +163,8 @@ app.put('/api/users/profile', async (req, res) => {
     res.status(500).json({ error: 'Erro interno ao salvar perfil.' });
   }
 });
-// Mensagens
+
+// Mensagens Públicas
 app.get('/api/messages', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM messages ORDER BY id ASC');
@@ -181,6 +200,44 @@ app.delete('/api/messages', async (req, res) => {
     res.json({ message: 'Histórico apagado.' });
   } catch (err) {
     res.status(500).json({ error: 'Erro ao limpar histórico.' });
+  }
+});
+
+// Mensagens Privadas (DM 1-a-1)
+app.get('/api/dm/:user1/:user2', async (req, res) => {
+  const { user1, user2 } = req.params;
+  try {
+    const result = await pool.query(
+      `SELECT id, sender, receiver, content, created_at
+       FROM private_messages
+       WHERE (sender = $1 AND receiver = $2)
+          OR (sender = $2 AND receiver = $1)
+       ORDER BY id ASC`,
+      [user1, user2]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Erro ao buscar DMs:', err);
+    res.status(500).json({ error: 'Erro ao carregar mensagens privadas.' });
+  }
+});
+
+app.post('/api/dm', async (req, res) => {
+  const { sender, receiver, content } = req.body;
+  if (!sender || !receiver || !content) {
+    return res.status(400).json({ error: 'Remetente, destinatário e mensagem são obrigatórios.' });
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO private_messages (sender, receiver, content)
+       VALUES ($1, $2, $3)
+       RETURNING id, sender, receiver, content, created_at`,
+      [sender, receiver, content]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('Erro ao enviar DM:', err);
+    res.status(500).json({ error: 'Erro ao enviar mensagem privada.' });
   }
 });
 
