@@ -23,6 +23,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const userSearchInput = document.getElementById('user-search-input');
   const usersListContainer = document.getElementById('users-list');
 
+  // Referências do Modal de Visualização de Perfil
+  const profileModal = document.getElementById('profile-modal');
+  const closeProfileModalBtn = document.getElementById('close-profile-modal');
+  const modalAvatarContainer = document.getElementById('modal-avatar-container');
+  const modalUsername = document.getElementById('modal-username');
+  const modalBio = document.getElementById('modal-bio');
+
   let messageInterval = null;
   let lastMessageCount = null;
   let unreadCount = 0;
@@ -267,6 +274,40 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function openUserProfile(user) {
+    if (!profileModal) return;
+
+    const initial = user.username.charAt(0).toUpperCase();
+    const avatarBg = user.avatar_color || 'var(--primary)';
+
+    if (user.avatar_url && user.avatar_url.trim() !== '') {
+      modalAvatarContainer.style.backgroundColor = 'transparent';
+      modalAvatarContainer.innerHTML = `<img src="${user.avatar_url}" alt="${user.username}">`;
+    } else {
+      modalAvatarContainer.style.backgroundColor = avatarBg;
+      modalAvatarContainer.textContent = initial;
+    }
+
+    modalUsername.textContent = user.username;
+
+    const hasCustomBio = user.bio && user.bio.trim() !== '' && user.bio !== 'Olá! Estou usando o Ping.';
+    modalBio.textContent = hasCustomBio ? user.bio : 'Olá, eu estou dentro do PING!';
+
+    profileModal.style.display = 'flex';
+  }
+
+  if (closeProfileModalBtn && profileModal) {
+    closeProfileModalBtn.addEventListener('click', () => {
+      profileModal.style.display = 'none';
+    });
+
+    profileModal.addEventListener('click', (e) => {
+      if (e.target === profileModal) {
+        profileModal.style.display = 'none';
+      }
+    });
+  }
+
   async function loadUsers() {
     if (!usersListContainer) return;
     try {
@@ -305,7 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
 
       item.addEventListener('click', () => {
-        console.log('Perfil selecionado:', user);
+        openUserProfile(user);
       });
 
       usersListContainer.appendChild(item);
