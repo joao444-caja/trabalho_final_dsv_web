@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalAvatarContainer = document.getElementById('modal-avatar-container');
   const modalUsername = document.getElementById('modal-username');
   const modalBio = document.getElementById('modal-bio');
+  const modalSendDmBtn = document.getElementById('modal-send-dm-btn');
 
   const openEditProfileBtn = document.getElementById('open-edit-profile-btn');
   const editProfileModal = document.getElementById('edit-profile-modal');
@@ -286,6 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openUserProfile(user) {
     if (!profileModal) return;
+    const currentUser = localStorage.getItem('chat_user');
     const initial = user.username.charAt(0).toUpperCase();
     const avatarBg = user.avatar_color || 'var(--primary)';
 
@@ -300,6 +302,18 @@ document.addEventListener('DOMContentLoaded', () => {
     modalUsername.textContent = user.username;
     const hasCustomBio = user.bio && user.bio.trim() !== '' && user.bio !== 'Olá! Estou usando o Ping.';
     modalBio.textContent = hasCustomBio ? user.bio : 'Olá, eu estou dentro do PING!';
+
+    if (modalSendDmBtn) {
+      if (user.username === currentUser) {
+        modalSendDmBtn.style.display = 'none';
+      } else {
+        modalSendDmBtn.style.display = 'block';
+        modalSendDmBtn.onclick = () => {
+          window.location.href = `dm.html?user=${encodeURIComponent(user.username)}`;
+        };
+      }
+    }
+
     profileModal.style.display = 'flex';
   }
 
