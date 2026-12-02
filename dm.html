@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Ping - Mensagens Privadas</title>
+  <link rel="stylesheet" href="style.css?v=1000">
+</head>
+<body>
+
+  <div class="app-layout" style="display: block;">
+    <header class="app-header">
+      <div class="logo">⚡ Ping <span style="font-size: 0.85rem; font-weight: normal; opacity: 0.8;">| Privado</span></div>
+      <div class="user-info">
+        <a href="index.html" class="action-btn" style="text-decoration: none; width: auto; padding: 0.45rem 0.9rem; margin-right: 0.5rem;">← Chat Geral</a>
+        <span>Olá, <strong id="header-username">Usuário</strong>!</span>
+      </div>
+    </header>
+
+    <div class="dashboard-container">
+      <!-- Área Principal da Conversa Privada -->
+      <main class="card chat-card-integrated">
+        <div class="card-header">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div id="dm-peer-avatar" class="user-item-avatar" style="width: 36px; height: 36px; font-size: 1rem;">?</div>
+            <div>
+              <h3 id="dm-peer-name" style="margin: 0;">Selecione uma conversa</h3>
+              <small id="dm-peer-bio" style="color: var(--text-muted); display: block; font-size: 0.8rem;">Escolha alguém na lista ao lado para conversar</small>
+            </div>
+          </div>
+          <span class="status">🔒 Privado</span>
+        </div>
+
+        <div class="chat-box-wrapper">
+          <div id="dm-chat-box">
+            <div style="text-align: center; color: var(--text-muted); margin-top: 2rem;">
+              👈 Selecione um contato na lista para iniciar uma conversa privada.
+            </div>
+          </div>
+          <button id="dm-scroll-bottom-btn" class="scroll-bottom-btn" type="button" title="Ir para as mensagens recentes" style="display: none;">↓</button>
+        </div>
+
+        <form id="dm-form" onsubmit="event.preventDefault();">
+          <input type="text" id="dm-input" placeholder="Selecione um contato primeiro..." disabled required autocomplete="off">
+          <button type="submit" id="dm-send-btn" disabled>Enviar</button>
+        </form>
+      </main>
+
+      <!-- Barra Lateral de Contatos -->
+      <aside class="dashboard-sidebar">
+        <div class="card widget-card">
+          <h4>Conversas Diretas</h4>
+          <input type="text" id="dm-user-search" class="sidebar-search-input" placeholder="🔍 Buscar contato..." autocomplete="off">
+          <div id="dm-users-list" class="users-list">
+            <span class="empty-users">Carregando contatos...</span>
+          </div>
+        </div>
+
+        <div class="card widget-card">
+          <h4>Navegação</h4>
+          <a href="index.html" class="btn-primary" style="display: block; text-align: center; text-decoration: none;">🌐 Voltar ao Chat Geral</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="dm.js?v=1000" defer></script>
+</body>
+</html>
