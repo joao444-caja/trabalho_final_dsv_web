@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const authMessage = document.getElementById('auth-message');
 
   const chatBox = document.getElementById('chat-box');
+  const scrollBottomBtn = document.getElementById('scroll-bottom-btn');
   const chatForm = document.getElementById('chat-form');
   const chatInput = document.getElementById('chat-input');
   const headerUsername = document.getElementById('header-username');
@@ -45,6 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let messageInterval = null;
   let lastMessageCount = null;
+  let lastMessagesSnapshot = '';
   let unreadCount = 0;
   let swRegistration = null;
   let allUsers = [];
@@ -65,6 +67,18 @@ document.addEventListener('DOMContentLoaded', () => {
     unreadCount = 0;
     document.title = originalTitle;
   });
+
+  if (chatBox && scrollBottomBtn) {
+    chatBox.addEventListener('scroll', () => {
+      const distanceFromBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight;
+      scrollBottomBtn.style.display = distanceFromBottom > 120 ? 'flex' : 'none';
+    });
+
+    scrollBottomBtn.addEventListener('click', () => {
+      chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: 'smooth' });
+      scrollBottomBtn.style.display = 'none';
+    });
+  }
 
   function updateNotifButton() {
     if (!enableNotifBtn || !('Notification' in window)) return;
@@ -161,13 +175,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (appScreen) appScreen.style.display = 'block';
       updateSidebarProfileUI({ username: currentUser });
       updateNotifButton();
-      loadMessages();
+      loadMessages(true);
       loadUsers();
-      if (!messageInterval) messageInterval = setInterval(loadMessages, 2000);
+      if (!messageInterval) messageInterval = setInterval(() => loadMessages(false), 2000);
     } else {
       if (authScreen) authScreen.style.display = 'flex';
       if (appScreen) appScreen.style.display = 'none';
       lastMessageCount = null;
+      lastMessagesSnapshot = '';
       currentUserProfile = null;
       if (messageInterval) {
         clearInterval(messageInterval);
@@ -410,7 +425,7 @@ document.addEventListener('DOMContentLoaded', () => {
           currentUserProfile = data;
           updateSidebarProfileUI(data);
           await loadUsers();
-          await loadMessages();
+          await loadMessages(false);
           editProfileModal.style.display = 'none';
         } else if (editProfileMsg) {
           editProfileMsg.className = 'auth-message error';
@@ -473,7 +488,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  async function loadMessages() {
+  async function loadMessages(forceScroll = false) {
     const currentUser = localStorage.getItem('chat_user');
     if (!currentUser || !chatBox) return;
 
@@ -489,6 +504,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       lastMessageCount = messages.length;
 
+      const snapshot = JSON.stringify(messages);
+      if (!forceScroll && snapshot === lastMessagesSnapshot) return;
+      lastMessagesSnapshot = snapshot;
+
+      const distanceFromBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight;
+      const isNearBottom = distanceFromBottom < 100 || forceScroll;
+      const previousScrollTop = chatBox.scrollTop;
+
       chatBox.innerHTML = '';
       messages.forEach(msg => {
         const msgDiv = document.createElement('div');
@@ -500,7 +523,13 @@ document.addEventListener('DOMContentLoaded', () => {
         chatBox.appendChild(msgDiv);
       });
 
-      chatBox.scrollTop = chatBox.scrollHeight;
+      if (isNearBottom) {
+        chatBox.scrollTop = chatBox.scrollHeight;
+        if (scrollBottomBtn) scrollBottomBtn.style.display = 'none';
+      } else {
+        chatBox.scrollTop = previousScrollTop;
+        if (scrollBottomBtn) scrollBottomBtn.style.display = 'flex';
+      }
     } catch (err) {
       console.error('Erro ao carregar mensagens:', err);
     }
@@ -520,7 +549,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ username: currentUser, content, sender: currentUser })
         });
         if (chatInput) chatInput.value = '';
-        await loadMessages();
+        await loadMessages(true);
       } catch (err) {
         console.error('Erro ao enviar mensagem:', err);
       }
@@ -533,7 +562,8 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           await fetch(`${API_URL}/messages`, { method: 'DELETE' });
           lastMessageCount = 0;
-          await loadMessages();
+          lastMessagesSnapshot = '';
+          await loadMessages(true);
         } catch (err) {
           console.error('Erro ao apagar histórico:', err);
         }
