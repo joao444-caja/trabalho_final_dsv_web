@@ -8,9 +8,13 @@ const app = express();
 app.use(express.json({ limit: '5mb' }));
 app.use(cors());
 
+const isLocalDb =
+  process.env.DATABASE_URL?.includes('localhost') ||
+  process.env.DATABASE_URL?.includes('@db:');
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
+  ssl: isLocalDb ? false : { rejectUnauthorized: false }
 });
 
 const initDb = async () => {
@@ -49,7 +53,39 @@ const initDb = async () => {
       );
     `);
 
-    console.log('Tabelas sincronizadas no PostgreSQL.');
+    // Garante modelagem relacional com Chaves Estrangeiras (FOREIGN KEY) e integridade referencial
+    await pool.query(`
+      DO $$
+      BEGIN
+        DELETE FROM messages WHERE username NOT IN (SELECT username FROM users);
+        DELETE FROM private_messages
+        WHERE sender NOT IN (SELECT username FROM users)
+           OR receiver NOT IN (SELECT username FROM users);
+
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_messages_user') THEN
+          ALTER TABLE messages
+          ADD CONSTRAINT fk_messages_user
+          FOREIGN KEY (username) REFERENCES users(username)
+          ON UPDATE CASCADE ON DELETE CASCADE;
+        END IF;
+
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_dm_sender') THEN
+          ALTER TABLE private_messages
+          ADD CONSTRAINT fk_dm_sender
+          FOREIGN KEY (sender) REFERENCES users(username)
+          ON UPDATE CASCADE ON DELETE CASCADE;
+        END IF;
+
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_dm_receiver') THEN
+          ALTER TABLE private_messages
+          ADD CONSTRAINT fk_dm_receiver
+          FOREIGN KEY (receiver) REFERENCES users(username)
+          ON UPDATE CASCADE ON DELETE CASCADE;
+        END IF;
+      END $$;
+    `);
+
+    console.log('Tabelas e chaves estrangeiras sincronizadas no PostgreSQL.');
   } catch (err) {
     console.error('Erro ao inicializar tabelas:', err.message);
   }
@@ -129,6 +165,7 @@ app.put('/api/users/profile', async (req, res) => {
       }
     }
 
+    // O ON UPDATE CASCADE nas Foreign Keys propaga automaticamente o novo username para messages e private_messages
     const result = await pool.query(
       `UPDATE users 
        SET username = $1, bio = $2, avatar_url = $3, avatar_color = $4 
@@ -141,19 +178,10 @@ app.put('/api/users/profile', async (req, res) => {
       return res.status(404).json({ error: 'Usuário não encontrado.' });
     }
 
-    // Se mudou o nome de usuário, atualiza nas mensagens públicas e privadas
     if (cleanNewUsername !== currentUsername) {
       await pool.query(
-        'UPDATE messages SET username = $1, sender = $1 WHERE username = $2 OR sender = $2',
-        [cleanNewUsername, currentUsername]
-      );
-      await pool.query(
-        'UPDATE private_messages SET sender = $1 WHERE sender = $2',
-        [cleanNewUsername, currentUsername]
-      );
-      await pool.query(
-        'UPDATE private_messages SET receiver = $1 WHERE receiver = $2',
-        [cleanNewUsername, currentUsername]
+        'UPDATE messages SET sender = $1 WHERE username = $1',
+        [cleanNewUsername]
       );
     }
 
